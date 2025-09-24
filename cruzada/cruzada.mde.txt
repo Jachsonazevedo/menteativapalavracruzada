@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Palavras Cruzadas Mágicas - Schola da Mente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        .grid-cell {
+            position: relative;
+            border: 1px solid #d1d5db; /* gray-300 */
+            background-color: white;
+        }
+        .grid-cell.black {
+            background-color: #374151; /* gray-700 */
+            border-color: #374151;
+        }
+        .grid-cell input {
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            text-transform: uppercase;
+            font-weight: 700;
+            font-size: 1.5rem;
+            background-color: transparent;
+            border: none;
+            outline: none;
+            padding: 0;
+            caret-color: #14b8a6; /* teal-500 */
+        }
+        .grid-cell .word-number {
+            position: absolute;
+            top: 1px;
+            left: 2px;
+            font-size: 0.6rem;
+            font-weight: 600;
+            color: #6b7280; /* gray-500 */
+        }
+        .grid-cell.active-word {
+            background-color: #ccfbf1; /* teal-100 */
+        }
+         .grid-cell.active-cell {
+            background-color: #99f6e4; /* teal-200 */
+        }
+        .clue.active-clue {
+            background-color: #f0fdfa; /* teal-50 */
+            color: #0f766e; /* teal-700 */
+            font-weight: 600;
+        }
+         .clue.word-found {
+            text-decoration: line-through;
+            color: #9ca3af; /* gray-400 */
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex items-center justify-center min-h-screen p-2 sm:p-4">
+
+    <div id="app-container" class="w-full max-w-5xl mx-auto">
+        <!-- Tela de Início -->
+        <div id="start-screen" class="bg-white p-8 rounded-2xl shadow-xl text-center transition-opacity duration-500">
+            <h1 class="text-4xl md:text-5xl font-bold text-teal-600">Palavras Cruzadas Mágicas</h1>
+            <p class="text-xl mt-2 text-slate-600">da Schola da Mente</p>
+            
+            <div class="mt-8 space-y-4 max-w-md mx-auto">
+                <div>
+                    <label for="player-name" class="block text-left font-semibold text-slate-700 mb-1">Seu Nome:</label>
+                    <input type="text" id="player-name" class="w-full px-4 py-3 border border-slate-300 rounded-lg text-lg focus:ring-2 focus:ring-teal-500 focus:outline-none" placeholder="Digite seu nome aqui">
+                </div>
+                <div>
+                    <label for="puzzle-select" class="block text-left font-semibold text-slate-700 mb-1">Escolha um Desafio:</label>
+                    <select id="puzzle-select" class="w-full px-4 py-3 border border-slate-300 rounded-lg text-lg bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"></select>
+                </div>
+                <button id="start-btn" class="w-full bg-teal-500 text-white font-bold py-3 rounded-lg text-xl shadow-md hover:bg-teal-600 transition-transform transform hover:scale-105">Começar a Jogar</button>
+            </div>
+            <button id="tutorial-btn" class="mt-8 text-teal-600 hover:text-teal-800 font-semibold">Como Jogar?</button>
+        </div>
+
+        <!-- Tela do Jogo -->
+        <div id="game-screen" class="hidden w-full mx-auto">
+             <!-- Cabeçalho -->
+            <div class="bg-white p-3 rounded-2xl shadow-lg mb-4 w-full flex flex-wrap justify-between items-center gap-4">
+                <h2 id="puzzle-theme" class="text-xl font-bold text-teal-600"></h2>
+                <div class="flex items-center gap-4">
+                     <p id="coin-balance" class="text-lg font-bold font-mono">💰 0</p>
+                     <button id="new-game-btn" class="bg-teal-500 text-white font-bold py-2 px-4 rounded-lg text-base shadow-md hover:bg-teal-600 transition">Novo Jogo</button>
+                </div>
+            </div>
+            
+            <div class="flex flex-col lg:flex-row gap-4">
+                <!-- Grid e Keyboard -->
+                <div class="flex-grow">
+                    <div id="crossword-grid" class="grid aspect-square w-full max-w-xl mx-auto mb-4"></div>
+                    <div id="keyboard-container" class="grid grid-cols-10 gap-1 p-2 bg-slate-200 rounded-lg max-w-xl mx-auto"></div>
+                </div>
+
+                <!-- Dicas -->
+                <div class="w-full lg:w-80 bg-white p-4 rounded-2xl shadow-lg flex-shrink-0">
+                    <div class="bg-sky-50 p-2 rounded-lg">
+                        <h3 class="font-bold text-lg border-b-2 border-sky-200 pb-2 mb-2 text-sky-700">Horizontais</h3>
+                        <div id="clues-horizontal" class="space-y-1 text-sm overflow-y-auto max-h-40 pr-2"></div>
+                    </div>
+                    <div class="bg-orange-50 p-2 rounded-lg mt-4">
+                        <h3 class="font-bold text-lg border-b-2 border-orange-200 pb-2 mb-2 text-orange-700">Verticais</h3>
+                        <div id="clues-vertical" class="space-y-1 text-sm overflow-y-auto max-h-40 pr-2"></div>
+                    </div>
+
+                    <div class="mt-4 pt-4 border-t-2 border-slate-200 flex flex-col gap-2">
+                         <button id="hint-btn" class="w-full bg-yellow-500 text-white font-bold py-2 rounded-lg text-base shadow-md hover:bg-yellow-600 transition">💡 Pedir Dica (50 💰)</button>
+                         <button id="check-btn" class="w-full bg-green-500 text-white font-bold py-2 rounded-lg text-base shadow-md hover:bg-green-600 transition">✅ Checar Palavra</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Vitória -->
+    <div id="win-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl text-center max-w-md w-full transform transition-all scale-95 opacity-0">
+            <h2 class="text-4xl font-bold text-teal-600">Parabéns, você é Incrível!</h2>
+            <p class="text-lg mt-4 text-slate-600">Você completou o desafio com sucesso!</p>
+            <p id="coins-earned-message" class="text-2xl mt-4 text-yellow-500 font-bold"></p>
+            <div class="mt-8">
+                <button id="play-again-btn" class="w-full bg-teal-500 text-white font-bold py-3 px-6 rounded-lg text-lg shadow-md hover:bg-teal-600">Jogar Novamente</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal do Tutorial -->
+    <div id="tutorial-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl text-center max-w-lg w-full relative">
+             <h2 class="text-3xl font-bold text-teal-600 mb-4">Como Jogar</h2>
+             <p class="text-lg text-slate-600 mb-4">1. Clique em uma dica ou em um espaço no quadro para selecionar uma palavra.</p>
+             <p class="text-lg text-slate-600 mb-6">2. Use o teclado na tela para digitar as letras.</p>
+             <p class="text-lg text-slate-600">3. Complete todas as palavras para vencer e ganhar moedas!</p>
+             <button id="close-tutorial-btn" class="mt-8 w-full bg-teal-500 text-white font-bold py-3 rounded-lg text-lg shadow-md hover:bg-teal-600">Entendi!</button>
+        </div>
+    </div>
+
+    <!-- Modal de Alerta -->
+    <div id="alert-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl text-center max-w-sm w-full relative">
+             <h2 id="alert-title" class="text-2xl font-bold text-yellow-600 mb-4">Atenção</h2>
+             <p id="alert-message" class="text-lg text-slate-600"></p>
+             <button id="close-alert-btn" class="mt-8 w-full bg-yellow-500 text-white font-bold py-3 rounded-lg text-lg shadow-md hover:bg-yellow-600">OK</button>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- ELEMENTOS DO DOM ---
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const playerNameInput = document.getElementById('player-name');
+        const puzzleSelect = document.getElementById('puzzle-select');
+        const startBtn = document.getElementById('start-btn');
+        const puzzleThemeEl = document.getElementById('puzzle-theme');
+        const coinBalanceEl = document.getElementById('coin-balance');
+        const newGameBtn = document.getElementById('new-game-btn');
+        const gridEl = document.getElementById('crossword-grid');
+        const keyboardEl = document.getElementById('keyboard-container');
+        const horizontalCluesEl = document.getElementById('clues-horizontal');
+        const verticalCluesEl = document.getElementById('clues-vertical');
+        const hintBtn = document.getElementById('hint-btn');
+        const checkBtn = document.getElementById('check-btn');
+        const winModal = document.getElementById('win-modal');
+        const coinsEarnedMessage = document.getElementById('coins-earned-message');
+        const playAgainBtn = document.getElementById('play-again-btn');
+        const tutorialBtn = document.getElementById('tutorial-btn');
+        const tutorialModal = document.getElementById('tutorial-modal');
+        const closeTutorialBtn = document.getElementById('close-tutorial-btn');
+        const alertModal = document.getElementById('alert-modal');
+        const alertTitle = document.getElementById('alert-title');
+        const alertMessage = document.getElementById('alert-message');
+        const closeAlertBtn = document.getElementById('close-alert-btn');
+
+        // --- DADOS DOS PUZZLES ---
+        const puzzles = [
+            {
+                theme: "Animais da Fazenda", size: 10, words: [
+                    { num: 1, word: "VACA", clue: "Produz leite", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "GALO", clue: "Canta de manhã", row: 1, col: 6, dir: "V" },
+                    { num: 3, word: "PATO", clue: "Nada na lagoa", row: 3, col: 3, dir: "H" },
+                    { num: 4, word: "PORCO", clue: "Vive no chiqueiro", row: 3, col: 3, dir: "V" },
+                    { num: 5, word: "OVELHA", clue: "Fornece lã", row: 6, col: 1, dir: "H" },
+                    { num: 6, word: "CAVALO", clue: "Usado para montaria", row: 1, col: 1, dir: "V" }
+                ]
+            },
+            {
+                theme: "Frutas", size: 10, words: [
+                    { num: 1, word: "BANANA", clue: "Amarela e comprida", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "MACA", clue: "Fruta da Branca de Neve", row: 1, col: 3, dir: "V" },
+                    { num: 3, word: "UVA", clue: "Usada para fazer vinho", row: 3, col: 3, dir: "H" },
+                    { num: 4, word: "LIMAO", clue: "Fruta verde e azeda", row: 3, col: 1, dir: "V" },
+                    { num: 5, word: "PERA", clue: "Formato de sino", row: 6, col: 1, dir: "H" }
+                ]
+            },
+            {
+                theme: "Objetos da Casa", size: 11, words: [
+                    { num: 1, word: "CADEIRA", clue: "Usada para sentar", row: 1, col: 2, dir: "H" },
+                    { num: 2, word: "MESA", clue: "Onde fazemos refeições", row: 1, col: 5, dir: "V" },
+                    { num: 3, word: "SOFA", clue: "Para relaxar na sala", row: 3, col: 1, dir: "H" },
+                    { num: 4, word: "JANELA", clue: "Permite ver a rua", row: 3, col: 3, dir: "V" },
+                    { num: 5, word: "FOGAO", clue: "Prepara a comida", row: 6, col: 3, dir: "H" },
+                    { num: 6, word: "PORTA", clue: "Entrada da casa", row: 6, col: 7, dir: "V" }
+                ]
+            },
+            {
+                theme: "Cores", size: 10, words: [
+                    { num: 1, word: "AZUL", clue: "Cor do céu", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "VERDE", clue: "Cor da grama", row: 1, col: 1, dir: "V" },
+                    { num: 3, word: "ROSA", clue: "Cor de flor delicada", row: 3, col: 3, dir: "H" },
+                    { num: 4, word: "PRETO", clue: "Ausência de cor", row: 3, col: 5, dir: "V" },
+                    { num: 5, word: "BRANCO", clue: "Cor da paz", row: 6, col: 1, dir: "H" }
+                ]
+            },
+            {
+                theme: "Profissões", size: 12, words: [
+                    { num: 1, word: "MEDICO", clue: "Cuida da saúde", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "ATOR", clue: "Trabalha no teatro", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "PADEIRO", clue: "Faz pão", row: 3, col: 2, dir: "H" },
+                    { num: 4, word: "JUIZ", clue: "Trabalha no tribunal", row: 3, col: 6, dir: "V" },
+                    { num: 5, word: "DENTISTA", clue: "Cuida dos dentes", row: 6, col: 1, dir: "H" }
+                ]
+            },
+            {
+                theme: "Esportes", size: 12, words: [
+                    { num: 1, word: "FUTEBOL", clue: "Jogado com os pés", row: 2, col: 1, dir: "H" },
+                    { num: 2, word: "TENIS", clue: "Jogado com raquete", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "VOLEI", clue: "Jogado na praia ou quadra", row: 4, col: 2, dir: "H" },
+                    { num: 4, word: "GOLFE", clue: "Jogado com tacos", row: 4, col: 6, dir: "V" },
+                    { num: 5, word: "NATACAO", clue: "Praticado na piscina", row: 7, col: 1, dir: "H" }
+                ]
+            },
+            {
+                theme: "Corpo Humano", size: 10, words: [
+                    { num: 1, word: "CABECA", clue: "Onde fica o cérebro", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "OLHOS", clue: "Usados para ver", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "BOCA", clue: "Usada para falar", row: 3, col: 2, dir: "H" },
+                    { num: 4, word: "PERNA", clue: "Usada para andar", row: 3, col: 5, dir: "V" },
+                    { num: 5, word: "BRACO", clue: "Onde ficam as mãos", row: 6, col: 1, dir: "H" }
+                ]
+            },
+            {
+                theme: "Países", size: 10, words: [
+                    { num: 1, word: "BRASIL", clue: "País do futebol", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "JAPAO", clue: "Terra do sol nascente", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "ITALIA", clue: "País da pizza", row: 3, col: 2, dir: "H" },
+                    { num: 4, word: "EGITO", clue: "País das pirâmides", row: 3, col: 6, dir: "V" }
+                ]
+            },
+            {
+                theme: "Instrumentos Musicais", size: 13, words: [
+                    { num: 1, word: "VIOLAO", clue: "Instrumento de cordas popular", row: 1, col: 2, dir: "H" },
+                    { num: 2, word: "FLAUTA", clue: "Instrumento de sopro", row: 1, col: 5, dir: "V" },
+                    { num: 3, word: "PIANO", clue: "Instrumento de teclas", row: 4, col: 1, dir: "H" },
+                    { num: 4, word: "BATERIA", clue: "Conjunto de tambores", row: 4, col: 4, dir: "V" },
+                    { num: 5, word: "HARPA", clue: "Instrumento de anjos", row: 8, col: 2, dir: "H" }
+                ]
+            },
+            {
+                theme: "Sistema Solar", size: 10, words: [
+                    { num: 1, word: "SOL", clue: "Estrela central", row: 1, col: 4, dir: "H" },
+                    { num: 2, word: "TERRA", clue: "Nosso planeta", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "MARTE", clue: "O planeta vermelho", row: 3, col: 1, dir: "H" },
+                    { num: 4, word: "LUA", clue: "Satélite natural da Terra", row: 3, col: 5, dir: "V" },
+                    { num: 5, word: "SATURNO", clue: "Planeta dos anéis", row: 6, col: 1, dir: "H" }
+                ]
+            },
+            {
+                theme: "Flores", size: 10, words: [
+                    { num: 1, word: "ROSA", clue: "Flor do amor", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "ORQUIDEA", clue: "Flor exótica", row: 1, col: 2, dir: "V" },
+                    { num: 3, word: "TULIPA", clue: "Flor da Holanda", row: 4, col: 1, dir: "H" },
+                    { num: 4, word: "JASMIM", clue: "Flor perfumada", row: 4, col: 5, dir: "V" }
+                ]
+            },
+            {
+                theme: "Roupas", size: 10, words: [
+                    { num: 1, word: "CAMISA", clue: "Veste a parte de cima", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "SAIA", clue: "Peça feminina", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "CALCA", clue: "Veste as pernas", row: 3, col: 2, dir: "H" },
+                    { num: 4, word: "MEIA", clue: "Usada nos pés", row: 3, col: 6, dir: "V" }
+                ]
+            },
+            {
+                theme: "Ferramentas", size: 10, words: [
+                    { num: 1, word: "MARTELO", clue: "Usado para pregar", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "SERRA", clue: "Usada para cortar", row: 1, col: 5, dir: "V" },
+                    { num: 3, word: "CHAVE", clue: "Usada para apertar", row: 4, col: 2, dir: "H" },
+                    { num: 4, word: "ALICATE", clue: "Usado para segurar", row: 1, col: 2, dir: "V" }
+                ]
+            },
+            {
+                theme: "Cidades do Brasil", size: 11, words: [
+                    { num: 1, word: "SALVADOR", clue: "Primeira capital do Brasil", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "RECIFE", clue: "Veneza brasileira", row: 1, col: 6, dir: "V" },
+                    { num: 3, word: "MANAUS", clue: "Coração da Amazônia", row: 4, col: 3, dir: "H" },
+                    { num: 4, word: "SAOPAULO", clue: "A maior cidade do país", row: 1, col: 1, dir: "V" }
+                ]
+            },
+            {
+                theme: "Comidas Típicas", size: 12, words: [
+                    { num: 1, word: "FEIJOADA", clue: "Prato com feijão preto", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "ACARAJE", clue: "Bolinho de feijão-fradinho", row: 1, col: 5, dir: "V" },
+                    { num: 3, word: "PAMONHA", clue: "Doce de milho", row: 4, col: 3, dir: "H" },
+                    { num: 4, word: "MOQUECA", clue: "Cozido de peixe", row: 4, col: 7, dir: "V" }
+                ]
+            },
+            {
+                theme: "Capitais Europeias", size: 10, words: [
+                    { num: 1, word: "LISBOA", clue: "Capital de Portugal", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "ROMA", clue: "Capital da Itália", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "PARIS", clue: "Cidade Luz", row: 3, col: 2, dir: "H" },
+                    { num: 4, word: "MADRI", clue: "Capital da Espanha", row: 3, col: 6, dir: "V" }
+                ]
+            },
+            {
+                theme: "Termos de Informática", size: 13, words: [
+                    { num: 1, word: "MOUSE", clue: "Aponta na tela", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "TECLADO", clue: "Usado para digitar", row: 1, col: 3, dir: "V" },
+                    { num: 3, word: "MONITOR", clue: "A tela do computador", row: 4, col: 1, dir: "H" },
+                    { num: 4, word: "IMPRESSORA", clue: "Coloca no papel", row: 4, col: 7, dir: "V" }
+                ]
+            },
+            {
+                theme: "Elementos da Natureza", size: 10, words: [
+                    { num: 1, word: "AGUA", clue: "Essencial para a vida", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "FOGO", clue: "Elemento que queima", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "TERRA", clue: "Onde pisamos", row: 3, col: 2, dir: "H" },
+                    { num: 4, word: "VENTO", clue: "O ar em movimento", row: 3, col: 6, dir: "V" }
+                ]
+            },
+            {
+                theme: "Sentimentos", size: 10, words: [
+                    { num: 1, word: "AMOR", clue: "Afeição profunda", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "ALEGRIA", clue: "Contentamento", row: 1, col: 2, dir: "V" },
+                    { num: 3, word: "PAZ", clue: "Tranquilidade", row: 4, col: 1, dir: "H" },
+                    { num: 4, word: "SAUDADE", clue: "Lembrança de algo bom", row: 4, col: 2, dir: "V" }
+                ]
+            },
+            {
+                theme: "Personagens de Contos", size: 13, words: [
+                    { num: 1, word: "LOBO", clue: "Inimigo da Chapeuzinho", row: 1, col: 4, dir: "H" },
+                    { num: 2, word: "BRUXA", clue: "Madrasta da Branca de Neve", row: 1, col: 5, dir: "V" },
+                    { num: 3, word: "FADA", clue: "Madrinha da Cinderela", row: 4, col: 1, dir: "H" },
+                    { num: 4, word: "PRİNCIPE", clue: "Salva a princesa", row: 4, col: 4, dir: "V" }
+                ]
+            },
+            {
+                theme: "Marcas de Carro", size: 10, words: [
+                    { num: 1, word: "FIAT", clue: "Marca italiana", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "FORD", clue: "Marca americana", row: 1, col: 2, dir: "V" },
+                    { num: 3, word: "GOL", clue: "Carro popular da VW", row: 3, col: 1, dir: "H" },
+                    { num: 4, word: "FUSCA", clue: "Carro antigo da VW", row: 1, col: 4, dir: "V" }
+                ]
+            },
+            {
+                theme: "Atores de Hollywood", size: 11, words: [
+                    { num: 1, word: "CRUISE", clue: "Tom de Missão Impossível", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "PITT", clue: "Brad de Clube da Luta", row: 1, col: 4, dir: "V" },
+                    { num: 3, word: "DEPP", clue: "Johnny de Piratas do Caribe", row: 3, col: 2, dir: "H" },
+                    { num: 4, word: "HANKS", clue: "Tom de Forrest Gump", row: 3, col: 5, dir: "V" }
+                ]
+            },
+            {
+                theme: "Filmes Clássicos", size: 12, words: [
+                    { num: 1, word: "TITANIC", clue: "Naufrágio famoso", row: 1, col: 1, dir: "H" },
+                    { num: 2, word: "MATRIX", clue: "Filme com Neo", row: 1, col: 5, dir: "V" },
+                    { num: 3, word: "TUBARAO", clue: "Terror no mar", row: 4, col: 3, dir: "H" },
+                    { num: 4, word: "ROCKY", clue: "Lutador de boxe", row: 4, col: 7, dir: "V" }
+                ]
+            }
+        ];
+
+        // --- ESTADO DO JOGO ---
+        let currentPuzzle;
+        let gridState;
+        let activeWordInfo = null;
+        let totalCoins = 0;
+        let coinsThisRound = 0;
+        let foundWords = [];
+
+        // --- EFEITOS SONOROS ---
+        const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        const playSound = (note, duration) => {
+            if (Tone.context.state !== 'running') Tone.start();
+            synth.triggerAttackRelease(note, duration);
+        }
+        const playKeySound = () => playSound("C4", "16n");
+        const playCorrectSound = () => playSound("G5", "8n");
+        const playWinSound = () => {
+            const now = Tone.now();
+            synth.triggerAttackRelease("C5", "8n", now);
+            synth.triggerAttackRelease("E5", "8n", now + 0.2);
+            synth.triggerAttackRelease("G5", "8n", now + 0.4);
+        };
+        
+        // --- LÓGICA DAS MOEDAS ---
+        const loadCoins = () => {
+            const savedCoins = localStorage.getItem('cruzadasMagicasCoins');
+            totalCoins = savedCoins ? parseInt(savedCoins, 10) : 0;
+            updateCoinDisplay();
+        };
+        const saveCoins = () => localStorage.setItem('cruzadasMagicasCoins', totalCoins);
+        const updateCoinDisplay = () => coinBalanceEl.textContent = `💰 ${totalCoins}`;
+        const addCoins = (amount) => {
+            totalCoins += amount;
+            if (amount > 0) coinsThisRound += amount;
+            updateCoinDisplay();
+            saveCoins();
+        };
+
+        // --- LÓGICA DO JOGO ---
+        const initializePuzzles = () => {
+            puzzleSelect.innerHTML = puzzles.map((p, i) => `<option value="${i}">${p.theme}</option>`).join('');
+        };
+
+        const generateGrid = () => {
+            gridEl.innerHTML = '';
+            gridState = Array(currentPuzzle.size).fill(null).map(() => Array(currentPuzzle.size).fill(null));
+            gridEl.style.gridTemplateColumns = `repeat(${currentPuzzle.size}, 1fr)`;
+
+            currentPuzzle.words.forEach(wordData => {
+                for (let i = 0; i < wordData.word.length; i++) {
+                    const r = wordData.dir === 'H' ? wordData.row : wordData.row + i;
+                    const c = wordData.dir === 'H' ? wordData.col + i : wordData.col;
+                    if (!gridState[r-1][c-1]) {
+                        gridState[r-1][c-1] = { inputs: [] };
+                    }
+                }
+            });
+            
+            for (let r = 0; r < currentPuzzle.size; r++) {
+                for (let c = 0; c < currentPuzzle.size; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('grid-cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    if (gridState[r][c] === null) {
+                        cell.classList.add('black');
+                    } else {
+                        const input = document.createElement('input');
+                        input.type = 'text';
+                        input.maxLength = 1;
+                        cell.appendChild(input);
+
+                        const wordStart = currentPuzzle.words.find(w => w.row-1 === r && w.col-1 === c);
+                        if(wordStart) {
+                           const numSpan = document.createElement('span');
+                           numSpan.textContent = wordStart.num;
+                           numSpan.classList.add('word-number');
+                           cell.appendChild(numSpan);
+                        }
+                    }
+                    gridEl.appendChild(cell);
+                }
+            }
+        };
+
+        const populateClues = () => {
+            horizontalCluesEl.innerHTML = '';
+            verticalCluesEl.innerHTML = '';
+            currentPuzzle.words.forEach(wordData => {
+                const clueEl = document.createElement('div');
+                clueEl.textContent = `${wordData.num}. ${wordData.clue}`;
+                clueEl.classList.add('clue', 'p-1', 'rounded', 'cursor-pointer', 'hover:bg-opacity-50');
+                clueEl.dataset.wordNum = wordData.num;
+                if (wordData.dir === 'H') {
+                    clueEl.classList.add('hover:bg-sky-100');
+                    horizontalCluesEl.appendChild(clueEl);
+                } else {
+                    clueEl.classList.add('hover:bg-orange-100');
+                    verticalCluesEl.appendChild(clueEl);
+                }
+            });
+        };
+
+        const generateKeyboard = () => {
+            keyboardEl.innerHTML = '';
+            const keys = 'QWERTYUIOPASDFGHJKLZXCVBNM⌫';
+            keys.split('').forEach(key => {
+                const keyBtn = document.createElement('button');
+                keyBtn.textContent = key;
+                keyBtn.classList.add('p-2', 'rounded', 'bg-white', 'font-bold', 'shadow', 'hover:bg-slate-300');
+                if (key === '⌫') {
+                    keyBtn.classList.add('col-span-2');
+                    keyBtn.dataset.key = 'Backspace';
+                } else {
+                    keyBtn.dataset.key = key;
+                }
+                keyboardEl.appendChild(keyBtn);
+            });
+        };
+        
+        const setActiveWord = (wordNum) => {
+            activeWordInfo = currentPuzzle.words.find(w => w.num === wordNum);
+            if (!activeWordInfo) return;
+
+            // Limpa highlights anteriores
+            document.querySelectorAll('.grid-cell.active-word, .grid-cell.active-cell').forEach(c => c.classList.remove('active-word', 'active-cell'));
+            document.querySelectorAll('.clue.active-clue').forEach(c => c.classList.remove('active-clue'));
+
+            // Highlight da palavra no grid
+            for (let i = 0; i < activeWordInfo.word.length; i++) {
+                const r = activeWordInfo.dir === 'H' ? activeWordInfo.row-1 : activeWordInfo.row-1 + i;
+                const c = activeWordInfo.dir === 'H' ? activeWordInfo.col-1 + i : activeWordInfo.col-1;
+                const cell = gridEl.querySelector(`[data-row='${r}'][data-col='${c}']`);
+                if(cell) cell.classList.add('active-word');
+            }
+            
+            // Highlight da dica
+            const clueEl = document.querySelector(`.clue[data-word-num='${wordNum}']`);
+            if(clueEl) clueEl.classList.add('active-clue');
+
+            // Foco na primeira célula vazia ou na primeira
+            focusOnFirstCellOfActiveWord();
+        };
+
+        const focusOnFirstCellOfActiveWord = (startFromBeginning = true) => {
+             if (!activeWordInfo) return;
+             let focused = false;
+             for (let i = 0; i < activeWordInfo.word.length; i++) {
+                const r = activeWordInfo.dir === 'H' ? activeWordInfo.row - 1 : activeWordInfo.row - 1 + i;
+                const c = activeWordInfo.dir === 'H' ? activeWordInfo.col - 1 + i : activeWordInfo.col - 1;
+                const cell = gridEl.querySelector(`[data-row='${r}'][data-col='${c}']`);
+                const input = cell?.querySelector('input');
+                if (input && (startFromBeginning || !input.value)) {
+                    setActiveCell(cell);
+                    focused = true;
+                    break;
+                }
+            }
+            // Se todas estiverem preenchidas, foca na primeira
+            if(!focused) {
+                const r = activeWordInfo.row-1;
+                const c = activeWordInfo.col-1;
+                const cell = gridEl.querySelector(`[data-row='${r}'][data-col='${c}']`);
+                setActiveCell(cell);
+            }
+        };
+
+        const setActiveCell = (cell) => {
+            if (!cell) return;
+            document.querySelectorAll('.grid-cell.active-cell').forEach(c => c.classList.remove('active-cell'));
+            cell.classList.add('active-cell');
+            cell.querySelector('input')?.focus();
+        };
+
+        const handleInput = (key) => {
+            const activeCell = gridEl.querySelector('.active-cell');
+            if(!activeCell) return;
+            const input = activeCell.querySelector('input');
+            const r = parseInt(activeCell.dataset.row);
+            const c = parseInt(activeCell.dataset.col);
+
+            if (key === 'Backspace') {
+                input.value = '';
+                moveToPrevCell(r, c);
+            } else if (key.length === 1 && key.match(/[A-Z]/)) {
+                playKeySound();
+                input.value = key;
+                checkWordCompletion(activeWordInfo);
+                moveToNextCell(r, c);
+            }
+        };
+
+        const moveToNextCell = (r, c) => {
+            const { dir, word, row, col } = activeWordInfo;
+            const length = word.length;
+            const currentIdx = dir === 'H' ? c - (col-1) : r - (row-1);
+            if (currentIdx < length - 1) {
+                const nextR = dir === 'H' ? r : r + 1;
+                const nextC = dir === 'H' ? c + 1 : c;
+                setActiveCell(gridEl.querySelector(`[data-row='${nextR}'][data-col='${nextC}']`));
+            }
+        };
+
+        const moveToPrevCell = (r, c) => {
+            const { dir, row, col } = activeWordInfo;
+            const currentIdx = dir === 'H' ? c - (col-1) : r - (row-1);
+            if (currentIdx > 0) {
+                const prevR = dir === 'H' ? r : r - 1;
+                const prevC = dir === 'H' ? c - 1 : c;
+                setActiveCell(gridEl.querySelector(`[data-row='${prevR}'][data-col='${prevC}']`));
+            }
+        };
+
+        const getWordFromGrid = (wordData) => {
+            let userWord = '';
+            for (let i = 0; i < wordData.word.length; i++) {
+                const r = wordData.dir === 'H' ? wordData.row - 1 : wordData.row - 1 + i;
+                const c = wordData.dir === 'H' ? wordData.col - 1 + i : wordData.col - 1;
+                const input = gridEl.querySelector(`[data-row='${r}'][data-col='${c}'] input`);
+                userWord += input.value || ' ';
+            }
+            return userWord.toUpperCase();
+        };
+
+        const checkWordCompletion = (wordData) => {
+            if (!wordData || foundWords.includes(wordData.num)) return;
+            const userWord = getWordFromGrid(wordData);
+            if (userWord === wordData.word) {
+                foundWords.push(wordData.num);
+                addCoins(10);
+                playCorrectSound();
+                document.querySelector(`.clue[data-word-num='${wordData.num}']`).classList.add('word-found');
+                if(foundWords.length === currentPuzzle.words.length) {
+                    winGame();
+                }
+            }
+        };
+        
+        const winGame = () => {
+             addCoins(50); // Bônus por completar
+             playWinSound();
+             coinsEarnedMessage.textContent = `Você ganhou +${coinsThisRound} moedas! 💰`;
+             setTimeout(() => {
+                winModal.classList.remove('hidden');
+                setTimeout(() => winModal.querySelector('div').classList.remove('scale-95', 'opacity-0'), 10);
+            }, 500);
+        }
+
+        const startGame = () => {
+            if (playerNameInput.value.trim() === "") {
+                showAlert("Atenção", "Por favor, digite seu nome para começar.");
+                return;
+            }
+            startScreen.classList.add('opacity-0', 'hidden');
+            gameScreen.classList.remove('hidden');
+            
+            const puzzleIndex = puzzleSelect.value;
+            currentPuzzle = puzzles[puzzleIndex];
+            puzzleThemeEl.textContent = currentPuzzle.theme;
+            coinsThisRound = 0;
+            foundWords = [];
+
+            generateGrid();
+            populateClues();
+            generateKeyboard();
+            
+            // Adiciona event listeners do jogo
+            gridEl.addEventListener('click', handleGridClick);
+            horizontalCluesEl.addEventListener('click', handleClueClick);
+            verticalCluesEl.addEventListener('click', handleClueClick);
+            keyboardEl.addEventListener('click', handleKeyboardClick);
+            document.addEventListener('keydown', handlePhysicalKeyboard);
+        };
+
+        const showAlert = (title, message) => {
+            alertTitle.textContent = title;
+            alertMessage.textContent = message;
+            alertModal.classList.remove('hidden');
+        };
+
+        // --- HANDLERS DE EVENTOS ---
+        const handleGridClick = (e) => {
+            const cell = e.target.closest('.grid-cell');
+            if (!cell || cell.classList.contains('black')) return;
+            
+            const r = parseInt(cell.dataset.row);
+            const c = parseInt(cell.dataset.col);
+
+            const wordsInCell = currentPuzzle.words.filter(w => {
+                 if (w.dir === 'H') {
+                    return w.row-1 === r && c >= w.col-1 && c < w.col-1 + w.word.length;
+                 } else { // Vertical
+                    return w.col-1 === c && r >= w.row-1 && r < w.row-1 + w.word.length;
+                 }
+            });
+
+            if (wordsInCell.length === 0) return;
+            
+            // Lógica de alternância entre horizontal e vertical
+            let wordToSelect = wordsInCell[0];
+            if(wordsInCell.length > 1 && activeWordInfo && wordsInCell.includes(activeWordInfo)) {
+                wordToSelect = wordsInCell.find(w => w !== activeWordInfo) || wordsInCell[0];
+            }
+            
+            setActiveWord(wordToSelect.num);
+            setActiveCell(cell);
+        };
+        const handleClueClick = (e) => {
+            const clue = e.target.closest('.clue');
+            if (clue) {
+                setActiveWord(parseInt(clue.dataset.wordNum));
+            }
+        };
+        const handleKeyboardClick = (e) => {
+            const btn = e.target.closest('button');
+            if (btn) {
+                handleInput(btn.dataset.key);
+            }
+        };
+        const handlePhysicalKeyboard = (e) => {
+            if (gameScreen.classList.contains('hidden')) return;
+            if (e.key === 'Backspace' || (e.key.length === 1 && e.key.match(/[a-zA-Z]/))) {
+                e.preventDefault();
+                handleInput(e.key.toUpperCase());
+            }
+        };
+
+        // --- INICIALIZAÇÃO ---
+        initializePuzzles();
+        loadCoins();
+        
+        startBtn.addEventListener('click', startGame);
+        newGameBtn.addEventListener('click', () => {
+             gameScreen.classList.add('hidden');
+             startScreen.classList.remove('hidden', 'opacity-0');
+        });
+         playAgainBtn.addEventListener('click', () => {
+            const modalContent = winModal.querySelector('div');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                winModal.classList.add('hidden');
+                newGameBtn.click();
+            }, 300);
+        });
+        tutorialBtn.addEventListener('click', () => tutorialModal.classList.remove('hidden'));
+        closeTutorialBtn.addEventListener('click', () => tutorialModal.classList.add('hidden'));
+        closeAlertBtn.addEventListener('click', () => alertModal.classList.add('hidden'));
+
+        hintBtn.addEventListener('click', () => {
+            if (!activeWordInfo) {
+                showAlert("Atenção", "Selecione uma palavra para pedir uma dica.");
+                return;
+            }
+            if (totalCoins < 50) {
+                showAlert("Atenção", "Você não tem moedas suficientes para uma dica.");
+                return;
+            }
+            
+            const wordData = activeWordInfo;
+            for (let i = 0; i < wordData.word.length; i++) {
+                const r = wordData.dir === 'H' ? wordData.row-1 : wordData.row-1 + i;
+                const c = wordData.dir === 'H' ? wordData.col-1 + i : wordData.col-1;
+                const input = gridEl.querySelector(`[data-row='${r}'][data-col='${c}'] input`);
+                if (!input.value) {
+                    addCoins(-50);
+                    input.value = wordData.word[i];
+                    checkWordCompletion(wordData);
+                    moveToNextCell(r, c);
+                    break;
+                }
+            }
+        });
+        
+        checkBtn.addEventListener('click', () => {
+            if (!activeWordInfo) {
+                showAlert("Atenção", "Selecione uma palavra para checar.");
+                return;
+            }
+            const userWord = getWordFromGrid(activeWordInfo);
+            if(userWord.replace(/\s/g, '').length === 0) return; // Não checa palavra vazia
+
+            if(userWord === activeWordInfo.word) {
+                showAlert("Correto!", "A palavra está certinha!");
+                checkWordCompletion(activeWordInfo);
+            } else {
+                 showAlert("Ops...", "Parece que há letras erradas nesta palavra. Tente de novo!");
+            }
+        });
+
+    });
+    </script>
+</body>
+</html>
+
